@@ -7,13 +7,21 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Post } from '@/types/post';
-import { Linkedin, Loader2, ExternalLink, AlertCircle, Copy, Lock } from 'lucide-react';
+import { Linkedin, Loader2, ExternalLink, AlertCircle, Copy, Lock, Clock } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { PublisherAvatar } from './PublisherAvatar';
 import { cn } from '@/lib/utils';
 import { useWorkspacePermissions } from '@/hooks/useWorkspacePermissions';
+import { useQueryClient } from '@tanstack/react-query';
+
+// Local datetime string (yyyy-MM-ddTHH:mm) for <input type="datetime-local">
+function toLocalInputValue(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 interface LinkedInPublishModalProps {
   isOpen: boolean;
@@ -35,11 +43,85 @@ export function LinkedInPublishModal({
   onConnectLinkedIn,
 }: LinkedInPublishModalProps) {
   const [isPublishing, setIsPublishing] = useState(false);
+  const [isScheduling, setIsScheduling] = useState(false);
+  const [scheduleValue, setScheduleValue] = useState(() =>
+    toLocalInputValue(new Date(Date.now() + 60 * 60 * 1000)),
+  );
   const { can } = useWorkspacePermissions();
+  const queryClient = useQueryClient();
 
   const characterCount = post.content.length;
   const maxCharacters = 3000; // LinkedIn's limit
   const isOverLimit = characterCount > maxCharacters;
+
+  const scheduledAt = (post as Post & { scheduledAt?: string | null }).scheduledAt ?? null;
+  const scheduleStatus = (post as Post & { scheduleStatus?: string | null }).scheduleStatus ?? null;
+  const isScheduled = scheduleStatus === 'scheduled' && !!scheduledAt;
+
+  const handleSchedule = async () => {
+    if (!can.publishLinkedIn) {
+      toast.error('Your role does not allow publishing to LinkedIn');
+      return;
+    }
+    if (!publisherId) {
+      toast.error('Publisher not found');
+      return;
+    }
+    const when = new Date(scheduleValue);
+    if (Number.isNaN(when.getTime())) {
+      toast.error('Pick a valid date and time');
+      return;
+    }
+    if (when.getTime() < Date.now() + 60 * 1000) {
+      toast.error('Pick a time at least a minute from now');
+      return;
+    }
+
+    setIsScheduling(true);
+    try {
+      const { error } = await supabase
+        .from('posts')
+        .update({
+          scheduled_at: when.toISOString(),
+          schedule_status: 'scheduled',
+          schedule_error: null,
+          scheduled_publisher_id: publisherId,
+          scheduled_date: toLocalInputValue(when).slice(0, 10),
+          status: 'scheduled',
+        } as never)
+        .eq('id', post.id);
+
+      if (error) throw error;
+
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+      toast.success(`Scheduled for ${when.toLocaleString()}`);
+      onClose();
+    } catch (error) {
+      console.error('Failed to schedule:', error);
+      toast.error('Failed to schedule this post');
+    } finally {
+      setIsScheduling(false);
+    }
+  };
+
+  const handleCancelSchedule = async () => {
+    setIsScheduling(true);
+    try {
+      const { error } = await supabase
+        .from('posts')
+        .update({ schedule_status: null, scheduled_at: null, schedule_error: null } as never)
+        .eq('id', post.id);
+      if (error) throw error;
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+      toast.success('Schedule cancelled');
+      onClose();
+    } catch {
+      toast.error('Failed to cancel the schedule');
+    } finally {
+      setIsScheduling(false);
+    }
+  };
+
 
   const handlePublishViaAPI = async () => {
     if (!can.publishLinkedIn) {
@@ -184,6 +266,52 @@ export function LinkedInPublishModal({
                   </Button>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Scheduling */}
+          {isPublisherConnected && (
+            <div className="rounded-lg border border-border p-4 space-y-3">
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-primary" />
+                <span className="text-sm font-medium">Schedule instead</span>
+              </div>
+
+              {isScheduled ? (
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <p className="text-xs text-muted-foreground">
+                    Goes out automatically on{' '}
+                    <span className="text-foreground font-medium">
+                      {new Date(scheduledAt as string).toLocaleString()}
+                    </span>
+                  </p>
+                  <Button variant="outline" size="sm" onClick={handleCancelSchedule} disabled={isScheduling}>
+                    {isScheduling ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Cancel schedule'}
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Input
+                    type="datetime-local"
+                    value={scheduleValue}
+                    min={toLocalInputValue(new Date(Date.now() + 60 * 1000))}
+                    onChange={(e) => setScheduleValue(e.target.value)}
+                    className="w-[230px]"
+                  />
+                  <Button
+                    variant="secondary"
+                    className="gap-2"
+                    onClick={handleSchedule}
+                    disabled={isScheduling || isOverLimit || !can.publishLinkedIn}
+                  >
+                    {isScheduling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clock className="h-4 w-4" />}
+                    Schedule
+                  </Button>
+                </div>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Times use your own timezone. We check for due posts every 5 minutes.
+              </p>
             </div>
           )}
         </div>

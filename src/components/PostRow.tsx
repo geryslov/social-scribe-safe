@@ -250,6 +250,19 @@ export function PostRow({ post, onEdit, onDelete, onStatusChange, showPublisher 
                 <Calendar className="h-3.5 w-3.5" />
                 {formatDate(post.scheduledDate)}
               </span>
+
+              {post.scheduleStatus === 'scheduled' && post.scheduledAt && (
+                <span className="text-xs text-primary flex items-center gap-1.5" title="Publishes automatically to LinkedIn">
+                  <Linkedin className="h-3.5 w-3.5" />
+                  Auto-publishes {new Date(post.scheduledAt).toLocaleString()}
+                </span>
+              )}
+              {post.scheduleStatus === 'failed' && (
+                <span className="text-xs text-destructive" title={post.scheduleError ?? undefined}>
+                  Auto-publish failed
+                </span>
+              )}
+              
               
               {/* LinkedIn Post URL for published posts */}
               {post.status === 'done' && post.linkedinPostUrl && (
