@@ -7,13 +7,21 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Post } from '@/types/post';
-import { Linkedin, Loader2, ExternalLink, AlertCircle, Copy, Lock } from 'lucide-react';
+import { Linkedin, Loader2, ExternalLink, AlertCircle, Copy, Lock, Clock } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { PublisherAvatar } from './PublisherAvatar';
 import { cn } from '@/lib/utils';
 import { useWorkspacePermissions } from '@/hooks/useWorkspacePermissions';
+import { useQueryClient } from '@tanstack/react-query';
+
+// Local datetime string (yyyy-MM-ddTHH:mm) for <input type="datetime-local">
+function toLocalInputValue(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 interface LinkedInPublishModalProps {
   isOpen: boolean;
