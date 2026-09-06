@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Post } from '@/types/post';
 import { Button } from '@/components/ui/button';
-import { Copy, Pencil, Trash2, Check, Calendar, ExternalLink, Undo2, ChevronDown, ChevronUp, Linkedin, Eye, Users, Heart, MessageCircle, Share2, TrendingUp, MousePointerClick, Play, Image, Film } from 'lucide-react';
+import { Copy, Pencil, Trash2, Check, Calendar, ExternalLink, Undo2, ChevronDown, ChevronUp, Linkedin, Eye, Users, Heart, MessageCircle, Share2, TrendingUp, MousePointerClick, Play, Image, Film, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { EditHistory } from './EditHistory';
@@ -252,15 +252,24 @@ export function PostRow({ post, onEdit, onDelete, onStatusChange, showPublisher 
               </span>
 
               {post.scheduleStatus === 'scheduled' && post.scheduledAt && (
-                <span className="text-xs text-primary flex items-center gap-1.5" title="Publishes automatically to LinkedIn">
-                  <Linkedin className="h-3.5 w-3.5" />
-                  Auto-publishes {new Date(post.scheduledAt).toLocaleString()}
-                </span>
+                <button
+                  onClick={handlePublishClick}
+                  title="Publishes automatically to LinkedIn — click to change or cancel"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/25 text-xs font-semibold hover:bg-primary/15 transition-colors"
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  Scheduled · {new Date(post.scheduledAt).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                </button>
               )}
               {post.scheduleStatus === 'failed' && (
-                <span className="text-xs text-destructive" title={post.scheduleError ?? undefined}>
-                  Auto-publish failed
-                </span>
+                <button
+                  onClick={handlePublishClick}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-destructive/10 text-destructive border border-destructive/25 text-xs font-semibold hover:bg-destructive/15 transition-colors"
+                  title={post.scheduleError ?? 'Auto-publish failed — click to reschedule'}
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  Schedule failed
+                </button>
               )}
               
               
@@ -380,6 +389,17 @@ export function PostRow({ post, onEdit, onDelete, onStatusChange, showPublisher 
                 title="Move back to upcoming"
               >
                 <Undo2 className="h-4 w-4" />
+              </Button>
+            )}
+            {post.status !== 'done' && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 px-3 hover:bg-primary/10 hover:text-primary text-xs gap-1.5"
+                onClick={handlePublishClick}
+              >
+                <Clock className="h-4 w-4" />
+                {post.scheduleStatus === 'scheduled' ? 'Reschedule' : 'Schedule'}
               </Button>
             )}
             <Button
