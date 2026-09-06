@@ -35,6 +35,10 @@ export interface Post {
   publishedAt?: string | null;
   linkedinPostUrl?: string | null;
   publishMethod?: 'linkedin_api' | 'copied' | 'manual' | null;
+  // Auto-scheduling
+  scheduledAt?: string | null;
+  scheduleStatus?: 'scheduled' | 'publishing' | 'published' | 'failed' | null;
+  scheduleError?: string | null;
   // Post metadata
   postType?: PostType | null;
   mediaUrns?: string[] | null;

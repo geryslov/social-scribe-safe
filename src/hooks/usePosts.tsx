@@ -23,6 +23,9 @@ type DbPost = {
   published_at: string | null;
   linkedin_post_url: string | null;
   publish_method: string | null;
+  scheduled_at: string | null;
+  schedule_status: string | null;
+  schedule_error: string | null;
   // Post metadata
   post_type: string | null;
   media_urns: string[] | null;
@@ -101,6 +104,9 @@ function mapDbToPost(dbPost: DbPost): Post {
     publishedAt: dbPost.published_at,
     linkedinPostUrl: dbPost.linkedin_post_url,
     publishMethod: dbPost.publish_method as Post['publishMethod'],
+    scheduledAt: dbPost.scheduled_at,
+    scheduleStatus: dbPost.schedule_status as Post['scheduleStatus'],
+    scheduleError: dbPost.schedule_error,
     // Post metadata
     postType: dbPost.post_type as Post['postType'],
     mediaUrns: dbPost.media_urns,
