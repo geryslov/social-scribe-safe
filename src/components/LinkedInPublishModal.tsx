@@ -43,11 +43,85 @@ export function LinkedInPublishModal({
   onConnectLinkedIn,
 }: LinkedInPublishModalProps) {
   const [isPublishing, setIsPublishing] = useState(false);
+  const [isScheduling, setIsScheduling] = useState(false);
+  const [scheduleValue, setScheduleValue] = useState(() =>
+    toLocalInputValue(new Date(Date.now() + 60 * 60 * 1000)),
+  );
   const { can } = useWorkspacePermissions();
+  const queryClient = useQueryClient();
 
   const characterCount = post.content.length;
   const maxCharacters = 3000; // LinkedIn's limit
   const isOverLimit = characterCount > maxCharacters;
+
+  const scheduledAt = (post as Post & { scheduledAt?: string | null }).scheduledAt ?? null;
+  const scheduleStatus = (post as Post & { scheduleStatus?: string | null }).scheduleStatus ?? null;
+  const isScheduled = scheduleStatus === 'scheduled' && !!scheduledAt;
+
+  const handleSchedule = async () => {
+    if (!can.publishLinkedIn) {
+      toast.error('Your role does not allow publishing to LinkedIn');
+      return;
+    }
+    if (!publisherId) {
+      toast.error('Publisher not found');
+      return;
+    }
+    const when = new Date(scheduleValue);
+    if (Number.isNaN(when.getTime())) {
+      toast.error('Pick a valid date and time');
+      return;
+    }
+    if (when.getTime() < Date.now() + 60 * 1000) {
+      toast.error('Pick a time at least a minute from now');
+      return;
+    }
+
+    setIsScheduling(true);
+    try {
+      const { error } = await supabase
+        .from('posts')
+        .update({
+          scheduled_at: when.toISOString(),
+          schedule_status: 'scheduled',
+          schedule_error: null,
+          scheduled_publisher_id: publisherId,
+          scheduled_date: toLocalInputValue(when).slice(0, 10),
+          status: 'scheduled',
+        } as never)
+        .eq('id', post.id);
+
+      if (error) throw error;
+
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+      toast.success(`Scheduled for ${when.toLocaleString()}`);
+      onClose();
+    } catch (error) {
+      console.error('Failed to schedule:', error);
+      toast.error('Failed to schedule this post');
+    } finally {
+      setIsScheduling(false);
+    }
+  };
+
+  const handleCancelSchedule = async () => {
+    setIsScheduling(true);
+    try {
+      const { error } = await supabase
+        .from('posts')
+        .update({ schedule_status: null, scheduled_at: null, schedule_error: null } as never)
+        .eq('id', post.id);
+      if (error) throw error;
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
+      toast.success('Schedule cancelled');
+      onClose();
+    } catch {
+      toast.error('Failed to cancel the schedule');
+    } finally {
+      setIsScheduling(false);
+    }
+  };
+
 
   const handlePublishViaAPI = async () => {
     if (!can.publishLinkedIn) {
