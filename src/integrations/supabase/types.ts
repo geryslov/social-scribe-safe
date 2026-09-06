@@ -1167,7 +1167,11 @@ export type Database = {
           reaction_support: number | null
           reactions: number | null
           reshares: number | null
+          schedule_error: string | null
+          schedule_status: string | null
+          scheduled_at: string | null
           scheduled_date: string
+          scheduled_publisher_id: string | null
           status: string
           thread_count: number | null
           unique_impressions: number | null
@@ -1224,7 +1228,11 @@ export type Database = {
           reaction_support?: number | null
           reactions?: number | null
           reshares?: number | null
+          schedule_error?: string | null
+          schedule_status?: string | null
+          scheduled_at?: string | null
           scheduled_date?: string
+          scheduled_publisher_id?: string | null
           status?: string
           thread_count?: number | null
           unique_impressions?: number | null
@@ -1281,7 +1289,11 @@ export type Database = {
           reaction_support?: number | null
           reactions?: number | null
           reshares?: number | null
+          schedule_error?: string | null
+          schedule_status?: string | null
+          scheduled_at?: string | null
           scheduled_date?: string
+          scheduled_publisher_id?: string | null
           status?: string
           thread_count?: number | null
           unique_impressions?: number | null
@@ -1302,6 +1314,13 @@ export type Database = {
             columns: ["document_id"]
             isOneToOne: false
             referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_scheduled_publisher_id_fkey"
+            columns: ["scheduled_publisher_id"]
+            isOneToOne: false
+            referencedRelation: "publishers"
             referencedColumns: ["id"]
           },
           {
