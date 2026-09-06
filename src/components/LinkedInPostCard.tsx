@@ -378,7 +378,16 @@ export function LinkedInPostCard({
             className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-[11px] font-medium text-[#0A66C2] hover:bg-[#0A66C2]/8 transition-colors"
           >
             <Linkedin className="h-3 w-3" />
-            Push to LinkedIn
+            Publish
+          </button>
+        )}
+        {post.status !== 'done' && (
+          <button
+            onClick={() => setShowLinkedInModal(true)}
+            className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-[11px] font-medium text-[#7C3AED] hover:bg-[#7C3AED]/8 transition-colors"
+          >
+            <Clock className="h-3 w-3" />
+            {post.scheduleStatus === 'scheduled' ? 'Reschedule' : 'Schedule'}
           </button>
         )}
         {onDelete && post.status !== 'done' && (
