@@ -181,7 +181,7 @@ export function LinkedInPublishModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Linkedin className="h-5 w-5 text-[#0077b5]" />
-            Publish to LinkedIn
+            {isScheduled ? 'Scheduled post' : 'Publish or schedule'}
           </DialogTitle>
         </DialogHeader>
 

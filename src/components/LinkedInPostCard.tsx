@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { ExternalLink, Eye, Users, TrendingUp, Linkedin, ChevronRight, Pencil, ImagePlus, X, Loader2, Trash2 } from 'lucide-react';
+import { ExternalLink, Eye, Users, TrendingUp, Linkedin, ChevronRight, Pencil, ImagePlus, X, Loader2, Trash2, Clock } from 'lucide-react';
 import { Post, ReactionBreakdown } from '@/types/post';
 import { PublisherAvatar } from '@/components/PublisherAvatar';
 import { CountUp } from '@/components/CountUp';
@@ -186,7 +186,29 @@ export function LinkedInPostCard({
             </p>
           )}
         </div>
-        <Linkedin className="h-3.5 w-3.5 text-[#0A66C2] flex-shrink-0" />
+        <div className="flex items-center gap-1.5 flex-shrink-0">
+          {post.scheduleStatus === 'scheduled' && post.scheduledAt && (
+            <button
+              onClick={() => setShowLinkedInModal(true)}
+              title="Publishes automatically to LinkedIn — click to change or cancel"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] border border-[#7C3AED]/25 text-[10px] font-semibold hover:bg-[#7C3AED]/15 transition-colors"
+            >
+              <Clock className="h-3 w-3" />
+              Scheduled · {new Date(post.scheduledAt).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+            </button>
+          )}
+          {post.scheduleStatus === 'failed' && (
+            <button
+              onClick={() => setShowLinkedInModal(true)}
+              title={post.scheduleError || 'Auto-publish failed — click to reschedule'}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-destructive/10 text-destructive border border-destructive/25 text-[10px] font-semibold hover:bg-destructive/15 transition-colors"
+            >
+              <Clock className="h-3 w-3" />
+              Schedule failed
+            </button>
+          )}
+          <Linkedin className="h-3.5 w-3.5 text-[#0A66C2]" />
+        </div>
       </div>
 
       {/* Content + Media Row */}
@@ -356,7 +378,16 @@ export function LinkedInPostCard({
             className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-[11px] font-medium text-[#0A66C2] hover:bg-[#0A66C2]/8 transition-colors"
           >
             <Linkedin className="h-3 w-3" />
-            Push to LinkedIn
+            Publish
+          </button>
+        )}
+        {post.status !== 'done' && (
+          <button
+            onClick={() => setShowLinkedInModal(true)}
+            className="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-[11px] font-medium text-[#7C3AED] hover:bg-[#7C3AED]/8 transition-colors"
+          >
+            <Clock className="h-3 w-3" />
+            {post.scheduleStatus === 'scheduled' ? 'Reschedule' : 'Schedule'}
           </button>
         )}
         {onDelete && post.status !== 'done' && (
