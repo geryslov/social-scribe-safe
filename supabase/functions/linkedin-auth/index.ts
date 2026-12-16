@@ -77,6 +77,25 @@ async function persistAvatarToStorage(
 const REDIRECT_URI = `${SUPABASE_URL}/functions/v1/linkedin-auth/callback`;
 const SSO_REDIRECT_URI = `${SUPABASE_URL}/functions/v1/linkedin-auth/callback-sso`;
 
+// SSO errors: the backend serves HTML from functions as plain text, so instead of
+// returning a script page we send the popup back to the app's /auth page with the
+// message; the app relays it to the opener window and closes the popup.
+const ALLOWED_APP_ORIGIN = /^(https:\/\/([a-z0-9-]+\.)*(lovable\.app|lovableproject\.com)|http:\/\/localhost(:\d+)?)$/i;
+const FALLBACK_APP_ORIGIN = 'https://social-scribe-safe.lovable.app';
+
+function ssoErrorRedirect(message: string, state: string | null): Response {
+  let origin = FALLBACK_APP_ORIGIN;
+  try {
+    if (state) {
+      const parsed = JSON.parse(atob(state));
+      const o = new URL(parsed.returnUrl).origin;
+      if (ALLOWED_APP_ORIGIN.test(o)) origin = o;
+    }
+  } catch { /* keep fallback */ }
+  const target = `${origin}/auth?sso_error=${encodeURIComponent(message)}`;
+  return new Response(null, { status: 302, headers: { Location: target } });
+}
+
 Deno.serve(async (req) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
@@ -154,27 +173,18 @@ Deno.serve(async (req) => {
 
       if (error) {
         console.error('LinkedIn SSO OAuth error:', error, errorDescription);
-        return new Response(
-          `<html><body><script>window.opener?.postMessage({ type: 'linkedin-sso-error', error: '${errorDescription || error}' }, '*'); window.close();</script></body></html>`,
-          { headers: { 'Content-Type': 'text/html' } }
-        );
+        return ssoErrorRedirect(errorDescription || error || 'LinkedIn sign-in was cancelled', state);
       }
 
       if (!code || !state) {
-        return new Response(
-          `<html><body><script>window.opener?.postMessage({ type: 'linkedin-sso-error', error: 'Missing code or state' }, '*'); window.close();</script></body></html>`,
-          { headers: { 'Content-Type': 'text/html' } }
-        );
+        return ssoErrorRedirect('Missing code or state', state);
       }
 
       let stateData: { type: string; returnUrl: string; inviteToken?: string | null };
       try {
         stateData = JSON.parse(atob(state));
       } catch {
-        return new Response(
-          `<html><body><script>window.opener?.postMessage({ type: 'linkedin-sso-error', error: 'Invalid state' }, '*'); window.close();</script></body></html>`,
-          { headers: { 'Content-Type': 'text/html' } }
-        );
+        return ssoErrorRedirect('Invalid state', state);
       }
 
       // If invite token present, validate workspace
@@ -194,10 +204,7 @@ Deno.serve(async (req) => {
         
         if (workspaceError || !workspace) {
           console.error('Invalid invite token:', workspaceError);
-          return new Response(
-            `<html><body><script>window.opener?.postMessage({ type: 'linkedin-sso-error', error: 'Invalid or expired invite link' }, '*'); window.close();</script></body></html>`,
-            { headers: { 'Content-Type': 'text/html' } }
-          );
+          return ssoErrorRedirect('Invalid or expired invite link', state);
         }
         
         workspaceId = workspace.id;
@@ -224,10 +231,7 @@ Deno.serve(async (req) => {
       if (!tokenResponse.ok) {
         const errorText = await tokenResponse.text();
         console.error('Token exchange failed:', errorText);
-        return new Response(
-          `<html><body><script>window.opener?.postMessage({ type: 'linkedin-sso-error', error: 'Failed to exchange code for token' }, '*'); window.close();</script></body></html>`,
-          { headers: { 'Content-Type': 'text/html' } }
-        );
+        return ssoErrorRedirect('Failed to exchange code for token', state);
       }
 
       const tokenData = await tokenResponse.json();
@@ -247,10 +251,7 @@ Deno.serve(async (req) => {
       if (!userInfoResponse.ok) {
         const errorText = await userInfoResponse.text();
         console.error('Failed to get user info:', errorText);
-        return new Response(
-          `<html><body><script>window.opener?.postMessage({ type: 'linkedin-sso-error', error: 'Failed to get LinkedIn profile' }, '*'); window.close();</script></body></html>`,
-          { headers: { 'Content-Type': 'text/html' } }
-        );
+        return ssoErrorRedirect('Failed to get LinkedIn profile', state);
       }
 
       const userInfo = await userInfoResponse.json();
@@ -301,10 +302,7 @@ Deno.serve(async (req) => {
 
       if (!email) {
         console.error('No email in user info');
-        return new Response(
-          `<html><body><script>window.opener?.postMessage({ type: 'linkedin-sso-error', error: 'Email not available from LinkedIn' }, '*'); window.close();</script></body></html>`,
-          { headers: { 'Content-Type': 'text/html' } }
-        );
+        return ssoErrorRedirect('Email not available from LinkedIn', state);
       }
 
       const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
@@ -332,10 +330,7 @@ Deno.serve(async (req) => {
 
         if (linkError || !linkData) {
           console.error('Failed to generate magic link:', linkError);
-          return new Response(
-            `<html><body><script>window.opener?.postMessage({ type: 'linkedin-sso-error', error: 'Failed to create session' }, '*'); window.close();</script></body></html>`,
-            { headers: { 'Content-Type': 'text/html' } }
-          );
+          return ssoErrorRedirect('Failed to create session', state);
         }
 
         sessionUrl = linkData.properties?.hashed_token 
@@ -345,10 +340,7 @@ Deno.serve(async (req) => {
         // New user - only allow creation via invite link
         if (!stateData.inviteToken || !workspaceId) {
           console.error('New user attempted signup without invite token:', email);
-          return new Response(
-            `<html><body><script>window.opener?.postMessage({ type: 'linkedin-sso-error', error: 'You need an invite link to create an account. Please contact your workspace admin.' }, '*'); window.close();</script></body></html>`,
-            { headers: { 'Content-Type': 'text/html' } }
-          );
+          return ssoErrorRedirect('NO_ACCOUNT', state);
         }
 
         // Create new user
@@ -365,10 +357,7 @@ Deno.serve(async (req) => {
 
         if (createError || !newUser.user) {
           console.error('Failed to create user:', createError);
-          return new Response(
-            `<html><body><script>window.opener?.postMessage({ type: 'linkedin-sso-error', error: 'Failed to create account' }, '*'); window.close();</script></body></html>`,
-            { headers: { 'Content-Type': 'text/html' } }
-          );
+          return ssoErrorRedirect('Failed to create account', state);
         }
 
         userId = newUser.user.id;
@@ -385,10 +374,7 @@ Deno.serve(async (req) => {
 
         if (linkError || !linkData) {
           console.error('Failed to generate magic link:', linkError);
-          return new Response(
-            `<html><body><script>window.opener?.postMessage({ type: 'linkedin-sso-error', error: 'Failed to create session' }, '*'); window.close();</script></body></html>`,
-            { headers: { 'Content-Type': 'text/html' } }
-          );
+          return ssoErrorRedirect('Failed to create session', state);
         }
 
         sessionUrl = linkData.properties?.hashed_token 

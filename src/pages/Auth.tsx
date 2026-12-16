@@ -18,10 +18,36 @@ const features = [
   { icon: Zap, title: 'AI-Powered', desc: 'Smart splitting & rewriting with AI' },
 ];
 
+const NO_ACCOUNT_MESSAGE =
+  "There's no account for this LinkedIn profile yet. Ask your workspace admin for an invite link, then sign up through that link.";
+
+function friendlySsoError(raw: string | null | undefined): string {
+  if (!raw) return 'Failed to sign in with LinkedIn';
+  if (raw === 'NO_ACCOUNT') return NO_ACCOUNT_MESSAGE;
+  return raw;
+}
+
 export default function Auth() {
   const [isLoading, setIsLoading] = useState(false);
+  const [ssoError, setSsoError] = useState<string | null>(null);
   const { user, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
+
+  // The LinkedIn popup lands here with ?sso_error=... when sign-in fails.
+  // Relay it to the window that opened the popup and close; otherwise show it inline.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('sso_error');
+    if (!raw) return;
+    if (window.opener && window.opener !== window) {
+      try {
+        window.opener.postMessage({ type: 'linkedin-sso-error', error: raw }, window.location.origin);
+      } catch { /* ignore */ }
+      window.close();
+    }
+    setSsoError(friendlySsoError(raw));
+    window.history.replaceState({}, '', window.location.pathname);
+  }, []);
 
   useEffect(() => {
     if (user && !authLoading) {
@@ -59,7 +85,9 @@ export default function Auth() {
 
     const handleMessage = (event: MessageEvent) => {
       if (event.data?.type === 'linkedin-sso-error') {
-        toast.error(event.data.error || 'Failed to sign in with LinkedIn');
+        const msg = friendlySsoError(event.data.error);
+        setSsoError(msg);
+        toast.error(msg);
         setIsLoading(false);
         popup.close();
       }
@@ -153,6 +181,12 @@ export default function Auth() {
                 Sign in to your workspace
               </p>
             </div>
+
+            {ssoError && (
+              <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+                {ssoError}
+              </div>
+            )}
 
             <Button
               onClick={handleLinkedInSignIn}
