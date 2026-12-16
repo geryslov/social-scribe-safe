@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.1"
   }
   public: {
     Tables: {
@@ -28,6 +28,7 @@ export type Database = {
           reaction_type: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_avatar_url?: string | null
           actor_headline?: string | null
@@ -86,6 +87,7 @@ export type Database = {
           reply_urn: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_avatar_url?: string | null
           actor_headline?: string | null
@@ -140,6 +142,7 @@ export type Database = {
           user_email: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -180,6 +183,7 @@ export type Database = {
           previous_status: string | null
           previous_title: string | null
         }
+        ComputedFields: never
         Insert: {
           document_id: string
           edited_at?: string
@@ -220,6 +224,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           appendix?: string | null
           content: string
@@ -279,6 +284,7 @@ export type Database = {
           updated_at: string
           workspace_id: string | null
         }
+        ComputedFields: never
         Insert: {
           appendix?: string | null
           approved_at?: string | null
@@ -349,6 +355,7 @@ export type Database = {
           trigger: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           error_message?: string | null
           id?: string
@@ -421,12 +428,13 @@ export type Database = {
           posted_at: string | null
           publisher_id: string
           reaction_count: number
-          reactions_breakdown: Json
+          reactions_breakdown: NonNullable<Json>
           reply_count: number
           status: string
           updated_at: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           comment_text: string
           created_at?: string
@@ -439,7 +447,7 @@ export type Database = {
           posted_at?: string | null
           publisher_id: string
           reaction_count?: number
-          reactions_breakdown?: Json
+          reactions_breakdown?: NonNullable<Json>
           reply_count?: number
           status?: string
           updated_at?: string
@@ -457,7 +465,7 @@ export type Database = {
           posted_at?: string | null
           publisher_id?: string
           reaction_count?: number
-          reactions_breakdown?: Json
+          reactions_breakdown?: NonNullable<Json>
           reply_count?: number
           status?: string
           updated_at?: string
@@ -500,6 +508,7 @@ export type Database = {
           updated_at: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           auto_like?: boolean
           auto_sync?: boolean
@@ -553,13 +562,14 @@ export type Database = {
           likes_count: number
           linkedin_post_url: string
           linkedin_post_urn: string | null
-          post_metadata: Json
+          post_metadata: NonNullable<Json>
           published_at: string | null
           shares_count: number
           target_id: string
           updated_at: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           comments_count?: number
           content?: string | null
@@ -571,7 +581,7 @@ export type Database = {
           likes_count?: number
           linkedin_post_url: string
           linkedin_post_urn?: string | null
-          post_metadata?: Json
+          post_metadata?: NonNullable<Json>
           published_at?: string | null
           shares_count?: number
           target_id: string
@@ -589,7 +599,7 @@ export type Database = {
           likes_count?: number
           linkedin_post_url?: string
           linkedin_post_urn?: string | null
-          post_metadata?: Json
+          post_metadata?: NonNullable<Json>
           published_at?: string | null
           shares_count?: number
           target_id?: string
@@ -627,6 +637,7 @@ export type Database = {
           trigger: string
           workspace_id: string | null
         }
+        ComputedFields: never
         Insert: {
           details?: Json | null
           failed?: number
@@ -665,7 +676,7 @@ export type Database = {
       }
       engagement_target_comments: {
         Row: {
-          comment_metadata: Json
+          comment_metadata: NonNullable<Json>
           comment_text: string | null
           comment_url: string | null
           comment_urn: string | null
@@ -684,8 +695,9 @@ export type Database = {
           target_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
-          comment_metadata?: Json
+          comment_metadata?: NonNullable<Json>
           comment_text?: string | null
           comment_url?: string | null
           comment_urn?: string | null
@@ -705,7 +717,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
-          comment_metadata?: Json
+          comment_metadata?: NonNullable<Json>
           comment_text?: string | null
           comment_url?: string | null
           comment_urn?: string | null
@@ -768,6 +780,7 @@ export type Database = {
           updated_at: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           auto_like?: boolean
           auto_sync?: boolean
@@ -852,6 +865,7 @@ export type Database = {
           publisher_id: string
           snapshot_date: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           follower_count?: number
@@ -891,6 +905,7 @@ export type Database = {
           reactions: number | null
           reshares: number | null
         }
+        ComputedFields: never
         Insert: {
           comments?: number | null
           content?: string | null
@@ -941,6 +956,7 @@ export type Database = {
           snapshot_date: string
           unique_impressions: number | null
         }
+        ComputedFields: never
         Insert: {
           comments?: number | null
           created_at?: string | null
@@ -988,6 +1004,7 @@ export type Database = {
           parent_comment_id: string | null
           post_id: string
         }
+        ComputedFields: never
         Insert: {
           author_avatar_url?: string | null
           author_headline?: string | null
@@ -1045,6 +1062,7 @@ export type Database = {
           previous_content: string
           previous_status: string | null
         }
+        ComputedFields: never
         Insert: {
           edited_at?: string
           edited_by?: string | null
@@ -1090,6 +1108,7 @@ export type Database = {
           reacted_at: string | null
           reaction_type: string
         }
+        ComputedFields: never
         Insert: {
           actor_avatar_url?: string | null
           actor_headline?: string | null
@@ -1186,6 +1205,7 @@ export type Database = {
           video_watch_time_seconds: number | null
           workspace_id: string | null
         }
+        ComputedFields: never
         Insert: {
           ad_account_id?: string | null
           ad_campaign_id?: string | null
@@ -1341,6 +1361,7 @@ export type Database = {
           publisher_id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           linkedin_access_token?: string | null
@@ -1394,6 +1415,7 @@ export type Database = {
           voice_profile_generated_at: string | null
           workspace_id: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           company_logo_url?: string | null
@@ -1469,6 +1491,7 @@ export type Database = {
           previous_status: string | null
           section_id: string
         }
+        ComputedFields: never
         Insert: {
           document_id: string
           edited_at?: string
@@ -1502,6 +1525,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1529,6 +1553,7 @@ export type Database = {
           updated_at: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           api_key_encrypted: string
           created_at?: string
@@ -1571,6 +1596,7 @@ export type Database = {
           updated_by: string | null
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           auto_sync_enabled?: boolean
           sync_cancel_requested_at?: string | null
@@ -1605,6 +1631,7 @@ export type Database = {
           user_id: string
           workspace_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           email?: string | null
@@ -1651,6 +1678,7 @@ export type Database = {
           theme: Json | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           company_name?: string | null
           created_at?: string | null
