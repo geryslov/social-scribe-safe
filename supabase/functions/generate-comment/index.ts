@@ -181,7 +181,7 @@ Deno.serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5-20250929',
+        model: 'claude-sonnet-5-5',
         max_tokens: 500,
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: userMessage }],
@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
     }
 
     const data = await res.json();
-    const raw = (data.content?.[0]?.text || '').trim();
+    const raw = (((data.content || []).filter((b: any) => b?.type === "text").map((b: any) => b.text).join("")) || '').trim();
 
     let comment = '';
     let classification: { post_type?: string; subject?: string; notable_angle?: string; comment_strategy?: string } = {};

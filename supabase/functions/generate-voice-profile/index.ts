@@ -378,7 +378,7 @@ Deno.serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5-20250929',
+        model: 'claude-sonnet-5-5',
         max_tokens: 2048,
         system: VOICE_PROFILE_PROMPT,
         messages: [{ role: 'user', content: userMessage }],
@@ -395,9 +395,10 @@ Deno.serve(async (req) => {
     }
 
     const claudeData = await claudeRes.json();
-    const voiceProfile = claudeData.content?.[0]?.text || '';
+    const voiceProfile = ((claudeData.content || []).filter((b: any) => b?.type === "text").map((b: any) => b.text).join("")) || '';
 
     if (!voiceProfile || voiceProfile.length < 50) {
+      console.error("Short/empty voice profile. stop_reason:", claudeData.stop_reason, "block types:", (claudeData.content || []).map((b: any) => b?.type));
       return new Response(
         JSON.stringify({ success: false, error: 'Generated profile was empty or too short' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },

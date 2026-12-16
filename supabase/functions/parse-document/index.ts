@@ -96,7 +96,7 @@ async function parsePdf(arrayBuffer: ArrayBuffer): Promise<string> {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            model: 'claude-sonnet-4-5-20250929',
+            model: 'claude-sonnet-5-5',
             max_tokens: 8192,
             messages: [
               {
@@ -122,7 +122,7 @@ async function parsePdf(arrayBuffer: ArrayBuffer): Promise<string> {
 
         if (aiResponse.ok) {
           const aiData = await aiResponse.json();
-          const aiText = aiData.content?.[0]?.text;
+          const aiText = ((aiData.content || []).filter((b: any) => b?.type === "text").map((b: any) => b.text).join(""));
           if (aiText && aiText.length > result.length) {
             result = aiText;
           }

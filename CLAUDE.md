@@ -6,7 +6,7 @@ Multi-tenant LinkedIn thought leadership platform. Agency operators manage publi
 ## Stack
 - **Frontend:** React + TypeScript + Vite + Tailwind + shadcn/ui
 - **Backend:** Supabase (PostgreSQL + Edge Functions + RLS + Auth)
-- **AI:** Claude Sonnet 4.5 via Anthropic API (post generation, voice profiles, comment classification + generation)
+- **AI:** Claude Sonnet 5.5 (`claude-sonnet-5-5`) via Anthropic API (post generation, voice profiles, comment classification + generation). Sonnet 4.5 was retired 2026-11-30; when a model is retired, swap the ID in every function. Read replies by joining all `type: "text"` content blocks, never `content[0].text`.
 - **External APIs:** Apify (LinkedIn post scraping, profile enrichment), Firecrawl (LinkedIn profile scraping), LinkedIn Community Management API (posting, commenting, liking, reactions)
 - **Deployment:** Lovable (auto-deploys from GitHub). Edge Functions must be redeployed via Lovable sync or Supabase dashboard after changes.
 - **Fonts:** DM Sans (body), Bricolage Grotesque (display), JetBrains Mono (mono)
