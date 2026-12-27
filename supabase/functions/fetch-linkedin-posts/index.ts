@@ -10,7 +10,8 @@ const LINKEDIN_CLIENT_SECRET = Deno.env.get('LINKEDIN_CLIENT_SECRET')!;
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 
-const LINKEDIN_VERSION = '202601';
+// LinkedIn closes each version about a year after release, and every call then fails. Ads Buddy runs on this one too.
+const LINKEDIN_VERSION = Deno.env.get('LINKEDIN_API_VERSION') || '202610';
 const LEGACY_WORKSPACE_ID = 'f26b7a85-d4ad-451e-8585-d9906d5b9f95';
 
 interface PublisherData {
@@ -35,12 +36,12 @@ interface PostAnalytics {
   reactions: number;
   comments: number;
   reshares: number;
-  reactionLike: number;
-  reactionCelebrate: number;
-  reactionSupport: number;
-  reactionLove: number;
-  reactionInsightful: number;
-  reactionCurious: number;
+  reactionLike?: number;
+  reactionCelebrate?: number;
+  reactionSupport?: number;
+  reactionLove?: number;
+  reactionInsightful?: number;
+  reactionCurious?: number;
 }
 
 interface ReactorData {
@@ -255,11 +256,13 @@ async function fetchReactionBreakdown(
   accessToken: string,
   postUrn: string
 ): Promise<{ 
-  breakdown: { like: number; celebrate: number; support: number; love: number; insightful: number; curious: number };
+  /** Null when LinkedIn did not return all of it, so the stored one stays. */
+  breakdown: { like: number; celebrate: number; support: number; love: number; insightful: number; curious: number } | null;
   reactors: ReactorData[];
 }> {
   const breakdown = { like: 0, celebrate: 0, support: 0, love: 0, insightful: 0, curious: 0 };
   const reactors: ReactorData[] = [];
+  let complete = false;
   
   try {
     const encodedUrn = encodeURIComponent(postUrn);
@@ -308,6 +311,7 @@ async function fetchReactionBreakdown(
         }
         
         hasMore = elements.length === count;
+        complete = !hasMore;
         start += count;
       } else {
         const errorText = await response.text();
@@ -339,7 +343,7 @@ async function fetchReactionBreakdown(
     console.error('Error fetching reaction breakdown:', error);
   }
   
-  return { breakdown, reactors };
+  return { breakdown: complete ? breakdown : null, reactors };
 }
 
 // Fetch comments for a post
@@ -641,23 +645,23 @@ async function fetchPostAnalytics(
         }
         console.log(`${metric}: ${count}`);
       } else {
-        const errorText = await response.text();
-        console.log(`Could not fetch ${metric}: ${response.status} - ${errorText}`);
+        throw new Error(`${response.status} - ${await response.text()}`);
       }
     } catch (metricError) {
-      console.error(`Error fetching ${metric}:`, metricError);
+      // A missing number is not a zero: the caller skips this post and its last numbers stay.
+      throw new Error(`Could not fetch ${metric}: ${metricError instanceof Error ? metricError.message : metricError}`);
     }
   }
 
   // Fetch reaction breakdown AND reactor identities
   if (analytics.reactions > 0) {
     const { breakdown, reactors: fetchedReactors } = await fetchReactionBreakdown(accessToken, resolvedUrn);
-    analytics.reactionLike = breakdown.like;
-    analytics.reactionCelebrate = breakdown.celebrate;
-    analytics.reactionSupport = breakdown.support;
-    analytics.reactionLove = breakdown.love;
-    analytics.reactionInsightful = breakdown.insightful;
-    analytics.reactionCurious = breakdown.curious;
+    analytics.reactionLike = breakdown?.like;
+    analytics.reactionCelebrate = breakdown?.celebrate;
+    analytics.reactionSupport = breakdown?.support;
+    analytics.reactionLove = breakdown?.love;
+    analytics.reactionInsightful = breakdown?.insightful;
+    analytics.reactionCurious = breakdown?.curious;
     reactors = fetchedReactors;
   }
 
@@ -926,6 +930,7 @@ Deno.serve(async (req) => {
     console.log(`Found ${appPosts.length} app-published posts to fetch analytics for`);
 
     let syncedCount = 0;
+    let failedCount = 0;
     let slackNotifiedCount = 0;
     for (const post of appPosts) {
       try {
@@ -1036,6 +1041,7 @@ Deno.serve(async (req) => {
           await storeComments(supabase, post.id, postComments);
         }
       } catch (error) {
+        failedCount++;
         console.error(`Error processing post ${post.id}:`, error);
       }
     }
@@ -1079,7 +1085,7 @@ Deno.serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ success: true, syncedCount, slackNotifiedCount, followerCount, message: `Synced analytics for ${syncedCount} posts` }),
+      JSON.stringify({ success: true, syncedCount, failedCount, slackNotifiedCount, followerCount, message: `Synced analytics for ${syncedCount} posts` }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
 
