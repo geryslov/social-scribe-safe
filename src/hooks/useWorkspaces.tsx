@@ -89,6 +89,7 @@ export function useWorkspaces() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-workspaces'] });
       queryClient.invalidateQueries({ queryKey: ['workspaces'] });
+      queryClient.invalidateQueries({ queryKey: ['workspace-invites'] });
       toast.success('Workspace created');
     },
     onError: (error) => {
@@ -142,16 +143,16 @@ export function useWorkspaces() {
       const newToken = crypto.randomUUID().replace(/-/g, '').substring(0, 32);
       
       const { error } = await supabase
-        .from('workspaces')
-        .update({ invite_token: newToken })
-        .eq('id', workspaceId);
+        .from('workspace_invites')
+        .update({ token: newToken })
+        .eq('workspace_id', workspaceId);
       
       if (error) throw error;
       return newToken;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['all-workspaces'] });
-      queryClient.invalidateQueries({ queryKey: ['workspaces'] });
+      queryClient.invalidateQueries({ queryKey: ['workspace-invites'] });
       toast.success('Invite link regenerated');
     },
     onError: (error) => {
@@ -252,16 +253,25 @@ export function useWorkspaceMembers(workspaceId: string) {
   };
 }
 
+// Invite tokens by workspace id. The database returns only workspaces the user manages.
+export function useInviteTokens() {
+  return useQuery({
+    queryKey: ['workspace-invites'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('workspace_invites').select('workspace_id, token');
+      if (error) throw error;
+      return Object.fromEntries(data.map((i) => [i.workspace_id, i.token])) as Record<string, string | undefined>;
+    },
+  });
+}
+
 // Hook to fetch workspace by invite token (for join page)
 export function useWorkspaceByToken(token: string) {
   return useQuery({
     queryKey: ['workspace-by-token', token],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('workspaces')
-        .select('id, name, slug, company_name, logo_url, description, invite_enabled')
-        .eq('invite_token', token)
-        .eq('invite_enabled', true)
+        .rpc('get_workspace_by_invite', { _token: token })
         .maybeSingle();
       
       if (error) throw error;

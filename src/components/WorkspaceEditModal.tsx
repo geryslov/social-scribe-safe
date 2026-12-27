@@ -243,7 +243,6 @@ export function WorkspaceEditModal({ workspace, open, onOpenChange }: WorkspaceE
           <TabsContent value="members" className="mt-4">
             <WorkspaceMembersTab
               workspaceId={workspace.id}
-              inviteToken={workspace.inviteToken}
               inviteEnabled={inviteEnabled}
             />
           </TabsContent>

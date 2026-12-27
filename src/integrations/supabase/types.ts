@@ -1660,6 +1660,30 @@ export type Database = {
           },
         ]
       }
+      workspace_invites: {
+        Row: {
+          token: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          token?: string
+          workspace_id: string
+        }
+        Update: {
+          token?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_invites_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       workspaces: {
         Row: {
           company_name: string | null
@@ -1668,7 +1692,6 @@ export type Database = {
           description: string | null
           id: string
           invite_enabled: boolean | null
-          invite_token: string
           is_test_workspace: boolean | null
           logo_url: string | null
           name: string
@@ -1686,7 +1709,6 @@ export type Database = {
           description?: string | null
           id?: string
           invite_enabled?: boolean | null
-          invite_token?: string
           is_test_workspace?: boolean | null
           logo_url?: string | null
           name: string
@@ -1703,7 +1725,6 @@ export type Database = {
           description?: string | null
           id?: string
           invite_enabled?: boolean | null
-          invite_token?: string
           is_test_workspace?: boolean | null
           logo_url?: string | null
           name?: string
@@ -1720,6 +1741,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_workspace_by_invite: {
+        Args: { _token: string }
+        Returns: {
+          company_name: string
+          description: string
+          id: string
+          logo_url: string
+          name: string
+          slug: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

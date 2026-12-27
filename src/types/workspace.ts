@@ -2,7 +2,6 @@ export interface Workspace {
   id: string;
   name: string;
   slug: string;
-  inviteToken: string;
   inviteEnabled: boolean;
   companyName: string | null;
   logoUrl: string | null;
@@ -30,7 +29,6 @@ export interface DbWorkspace {
   id: string;
   name: string;
   slug: string;
-  invite_token: string;
   invite_enabled: boolean;
   company_name: string | null;
   logo_url: string | null;
@@ -58,7 +56,6 @@ export const mapDbToWorkspace = (db: DbWorkspace): Workspace => ({
   id: db.id,
   name: db.name,
   slug: db.slug,
-  inviteToken: db.invite_token,
   inviteEnabled: db.invite_enabled,
   companyName: db.company_name,
   logoUrl: db.logo_url,

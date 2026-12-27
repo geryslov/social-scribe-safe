@@ -148,7 +148,7 @@ Deno.serve(async (req) => {
 
       console.log('Starting SSO OAuth flow, redirect to:', authUrl.toString());
       if (inviteToken) {
-        console.log('Invite token present:', inviteToken);
+        console.log('Invite token present');
       }
 
       return new Response(null, {
@@ -192,15 +192,12 @@ Deno.serve(async (req) => {
       let workspaceSlug: string | null = null;
       
       if (stateData.inviteToken) {
-        console.log('Validating invite token:', stateData.inviteToken);
+        console.log('Validating invite token');
         const supabaseForWorkspace = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
         
-        const { data: workspace, error: workspaceError } = await supabaseForWorkspace
-          .from('workspaces')
-          .select('id, name, slug, invite_enabled')
-          .eq('invite_token', stateData.inviteToken)
-          .eq('invite_enabled', true)
-          .maybeSingle();
+        const { data: matches, error: workspaceError } = await supabaseForWorkspace
+          .rpc('get_workspace_by_invite', { _token: stateData.inviteToken });
+        const workspace = matches?.[0];
         
         if (workspaceError || !workspace) {
           console.error('Invalid invite token:', workspaceError);

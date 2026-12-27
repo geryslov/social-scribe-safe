@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '@/components/Header';
-import { useWorkspaces } from '@/hooks/useWorkspaces';
+import { useInviteTokens, useWorkspaces } from '@/hooks/useWorkspaces';
 import { useAuth } from '@/hooks/useAuth';
 import { useWorkspace } from '@/hooks/useWorkspace';
 import { Button } from '@/components/ui/button';
@@ -32,12 +32,13 @@ export default function AdminDashboard() {
   const { isAdmin, isLoading: authLoading } = useAuth();
   const { workspaces, publisherCounts, isLoading } = useWorkspaces();
   const { switchWorkspace, currentWorkspace } = useWorkspace();
+  const { data: inviteTokens = {} } = useInviteTokens();
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingWorkspace, setEditingWorkspace] = useState<Workspace | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const copyInviteLink = async (workspace: { id: string; inviteToken: string }) => {
-    const link = `${window.location.origin}/join/${workspace.inviteToken}`;
+  const copyInviteLink = async (workspace: { id: string }) => {
+    const link = `${window.location.origin}/join/${inviteTokens[workspace.id]}`;
     await navigator.clipboard.writeText(link);
     setCopiedId(workspace.id);
     toast.success('Invite link copied');
@@ -281,7 +282,7 @@ export default function AdminDashboard() {
                             : "hover:border-primary/30"
                         )}
                         onClick={() => copyInviteLink(workspace)}
-                        disabled={!workspace.inviteEnabled}
+                        disabled={!workspace.inviteEnabled || !inviteTokens[workspace.id]}
                         aria-label={`Copy invite link for ${workspace.name}`}
                       >
                         {copiedId === workspace.id ? (

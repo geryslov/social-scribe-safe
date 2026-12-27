@@ -9,6 +9,20 @@ const LINKEDIN_CLIENT_ID = Deno.env.get('LINKEDIN_CLIENT_ID')!;
 const LINKEDIN_CLIENT_SECRET = Deno.env.get('LINKEDIN_CLIENT_SECRET')!;
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
+
+/** publish-scheduled-posts calls with the service key; a person needs a publishing role in every workspace involved. */
+async function mayPublish(authorization: string, workspaceIds: (string | null)[]): Promise<boolean> {
+  if (authorization === `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`) return true;
+  if (!authorization) return false;
+  const caller = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { headers: { Authorization: authorization } } });
+  for (const id of new Set(workspaceIds)) {
+    const { data, error } = await caller.rpc('user_can_publish_linkedin', { _workspace_id: id });
+    if (error) console.error('Permission check failed:', error);
+    if (data !== true) return false;
+  }
+  return true;
+}
 
 interface PublisherTokenData {
   id: string;
@@ -141,7 +155,7 @@ Deno.serve(async (req) => {
 
     const { data: publisher, error: publisherError } = await supabase
       .from('publishers')
-      .select('id, name, linkedin_member_id, linkedin_connected')
+      .select('id, name, workspace_id, linkedin_member_id, linkedin_connected')
       .eq('id', publisherId)
       .single();
 
@@ -150,6 +164,21 @@ Deno.serve(async (req) => {
       return new Response(
         JSON.stringify({ error: 'Publisher not found' }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const { data: post } = await supabase.from('posts').select('workspace_id').eq('id', postId).maybeSingle();
+    if (!post) {
+      return new Response(
+        JSON.stringify({ error: 'Post not found. Refresh the page and try again.' }),
+        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (!(await mayPublish(req.headers.get('Authorization') ?? '', [publisher.workspace_id, post.workspace_id]))) {
+      return new Response(
+        JSON.stringify({ error: 'You are not allowed to publish for this writer' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
 

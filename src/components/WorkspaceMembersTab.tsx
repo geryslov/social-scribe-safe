@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useWorkspaceMembers } from '@/hooks/useWorkspaces';
+import { useInviteTokens, useWorkspaceMembers } from '@/hooks/useWorkspaces';
 import { useWorkspacePermissions } from '@/hooks/useWorkspacePermissions';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -28,15 +28,15 @@ const ROLE_DESCRIPTIONS: Record<string, { label: string; perms: string[] }> = {
 
 interface Props {
   workspaceId: string;
-  inviteToken?: string | null;
   inviteEnabled: boolean;
 }
 
-export function WorkspaceMembersTab({ workspaceId, inviteToken, inviteEnabled }: Props) {
+export function WorkspaceMembersTab({ workspaceId, inviteEnabled }: Props) {
   const { can } = useWorkspacePermissions();
   const { members, isLoading, updateMemberRole, removeMember } = useWorkspaceMembers(workspaceId);
   const [copied, setCopied] = useState(false);
 
+  const inviteToken = useInviteTokens().data?.[workspaceId];
   const inviteUrl = inviteToken ? `${window.location.origin}/join/${inviteToken}` : '';
 
   const copyInvite = async () => {
@@ -71,7 +71,7 @@ export function WorkspaceMembersTab({ workspaceId, inviteToken, inviteEnabled }:
             </Button>
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">No invite token yet — save the workspace once to generate one.</p>
+          <p className="text-xs text-muted-foreground">No invite link to show. Only workspace owners and admins can see it.</p>
         )}
         {!can.invite && (
           <p className="text-[11px] text-muted-foreground">Only workspace owners and admins can share the invite link.</p>
