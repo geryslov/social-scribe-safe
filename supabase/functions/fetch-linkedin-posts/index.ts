@@ -906,6 +906,7 @@ Deno.serve(async (req) => {
       .select('id, linkedin_post_urn, publisher_name, content, published_at')
       .eq('publisher_name', publisher.name)
       .not('linkedin_post_urn', 'is', null)
+      .is('linkedin_deleted_at', null) // LinkedIn has no numbers for these any more; keep the last ones
       .order('published_at', { ascending: false });
 
     if (postsError) {

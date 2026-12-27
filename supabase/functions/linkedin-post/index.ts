@@ -134,13 +134,138 @@ async function uploadImageToLinkedIn(accessToken: string, personUrn: string, med
   return asset;
 }
 
+const json = (status: number, body: Record<string, unknown>) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+
+/**
+ * Plain text as LinkedIn's Posts API wants it. An unescaped reserved character can cut the
+ * post short without an error. A # that starts a word stays bare, so it is still a hashtag.
+ */
+const escapeCommentary = (text: string) =>
+  text.replace(/[\\|{}@[\]()<>*_~]|(?<=[\p{L}\p{N}_/])#|#(?!\p{N}*\p{L})/gu, '\\$&');
+
+/** Edits the text of a post ThoughtOS published, or deletes it from LinkedIn. The row and its results stay. */
+async function changePublished(req: Request, body: Record<string, unknown>): Promise<Response> {
+  const { action, postId } = body;
+  const text = typeof body.text === 'string' ? body.text.trim() : '';
+  if ((action !== 'edit' && action !== 'delete') || !postId) return json(400, { error: 'Unknown request' });
+  if (action === 'edit' && !text) return json(400, { error: 'The post needs some text' });
+  if (text.length > 3000) return json(400, { error: 'LinkedIn allows up to 3,000 characters' });
+
+  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+  const authorization = req.headers.get('Authorization') ?? '';
+  // A signed-in person only: nothing automatic changes a live post.
+  const { data: auth } = await supabase.auth.getUser(authorization.replace(/^Bearer /, ''));
+  const user = auth?.user;
+
+  const { data: post } = await supabase
+    .from('posts')
+    .select('id, workspace_id, publisher_name, content, status, publish_method, linkedin_post_urn, linkedin_deleted_at')
+    .eq('id', postId)
+    .maybeSingle();
+  if (!user || !post || !(await mayPublish(authorization, [post.workspace_id]))) {
+    return json(403, { error: 'You are not allowed to change this post' });
+  }
+  if (post.linkedin_deleted_at) return json(409, { error: 'This post was already deleted from LinkedIn. Refresh the page.' });
+  const urn = post.linkedin_post_urn ?? '';
+  if (post.publish_method !== 'linkedin_api' || !/^urn:li:(share|ugcPost):\d+$/.test(urn)) {
+    return json(400, { error: 'Only posts published through ThoughtOS can be changed' });
+  }
+  if (action === 'edit' && body.previousText !== post.content) {
+    return json(409, { error: 'This post changed since you opened it. Copy your text, then refresh the page.' });
+  }
+
+  // Posts keep the writer's name, not an id.
+  const { data: writers } = await supabase
+    .from('publishers')
+    .select('id, linkedin_connected')
+    .eq('workspace_id', post.workspace_id)
+    .eq('name', post.publisher_name);
+  if (writers?.length !== 1) return json(400, { error: `ThoughtOS cannot tell which writer is ${post.publisher_name}` });
+  const { data: tokens } = await supabase
+    .from('publisher_tokens')
+    .select('linkedin_access_token, linkedin_refresh_token, linkedin_token_expires_at')
+    .eq('publisher_id', writers[0].id)
+    .maybeSingle();
+  const reconnect = () => json(400, { error: `${post.publisher_name} needs to connect LinkedIn again in ThoughtOS` });
+  if (!writers[0].linkedin_connected || !tokens?.linkedin_access_token) return reconnect();
+  let accessToken: string;
+  try {
+    accessToken = await refreshTokenIfNeeded({ id: writers[0].id, ...tokens });
+  } catch (error) {
+    console.error('No usable token:', error);
+    return reconnect();
+  }
+
+  const id = encodeURIComponent(urn);
+  const headers = { 'Authorization': `Bearer ${accessToken}`, 'X-Restli-Protocol-Version': '2.0.0' };
+  const versioned = { ...headers, 'LinkedIn-Version': '202610' };
+  let response: Response;
+  let gone = false;
+  try {
+    if (action === 'edit') {
+      response = await fetch(`https://api.linkedin.com/rest/posts/${id}`, {
+        method: 'POST',
+        headers: { ...versioned, 'X-RestLi-Method': 'PARTIAL_UPDATE', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ patch: { $set: { commentary: escapeCommentary(text) } } }),
+      });
+    } else {
+      response = await fetch(`https://api.linkedin.com/rest/posts/${id}`, { method: 'DELETE', headers: { ...versioned, 'X-RestLi-Method': 'DELETE' } });
+      // These posts were created through /v2/ugcPosts, and some of those can only be deleted there.
+      if ([400, 403, 404, 422].includes(response.status)) {
+        console.error('Posts API refused the delete:', response.status, await response.clone().text());
+        const older = await fetch(`https://api.linkedin.com/v2/ugcPosts/${id}`, { method: 'DELETE', headers });
+        // Already deleted is the result that was asked for, but only when both APIs say so.
+        gone = response.status === 404 && older.status === 404;
+        response = older;
+      }
+    }
+  } catch (error) {
+    console.error('LinkedIn did not answer:', error);
+    return json(502, { error: 'LinkedIn did not answer. It is safe to try again.' });
+  }
+
+  if (!response.ok && !gone) {
+    console.error(`LinkedIn ${action} failed:`, response.status, await response.text());
+    if (response.status === 401) {
+      await supabase.from('publishers').update({ linkedin_connected: false }).eq('id', writers[0].id);
+      return reconnect();
+    }
+    if (action === 'edit' && response.status === 404) return json(404, { error: 'LinkedIn no longer has this post' });
+    if (response.status >= 500) return json(502, { error: 'LinkedIn had a problem. It is safe to try again.' });
+    return json(400, { error: `LinkedIn refused (${response.status}). Nothing was changed.` });
+  }
+
+  const change = action === 'edit' ? { content: text } : { linkedin_deleted_at: new Date().toISOString(), linkedin_deleted_by: user.id };
+  const { data: saved, error: saveError } = await supabase.from('posts').update(change).eq('id', post.id).select('id');
+  if (saveError || !saved?.length) {
+    console.error('LinkedIn changed but the row was not saved:', saveError);
+    return json(500, { error: 'Done on LinkedIn, but ThoughtOS did not save it. Try again to save it here too.' });
+  }
+  if (action === 'edit') {
+    const { error: historyError } = await supabase.from('post_edit_history').insert({
+      post_id: post.id,
+      edited_by: user.id,
+      edited_by_email: user.email ?? 'Unknown',
+      previous_content: post.content,
+      new_content: text,
+      previous_status: post.status,
+      new_status: post.status,
+    });
+    if (historyError) console.error('Edit history not saved:', historyError);
+  }
+  return json(200, { success: true, alreadyGone: gone });
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { publisherId, content, postId, mediaUrl } = await req.json();
+    const body = await req.json();
+    if (body.action !== undefined) return await changePublished(req, body);
+    const { publisherId, content, postId, mediaUrl } = body;
 
     console.log('linkedin-post invoked with:', { publisherId, postId, hasContent: !!content, hasMedia: !!mediaUrl });
 

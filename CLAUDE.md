@@ -48,7 +48,7 @@ Multi-tenant LinkedIn thought leadership platform. Agency operators manage publi
 | `post-linkedin-comment` | Posts comments via LinkedIn Community Management API. Tries multiple URN variants. Updates engagement_comment status with dual-write (server + client fallback). |
 | `like-linkedin-post` | Likes posts via LinkedIn Reactions API |
 | `enrich-engagement-target` | Apify: enriches engagement target with profile data (name, title, company, avatar) |
-| `linkedin-post` | Publishes posts to LinkedIn. Checks the caller itself: the service key (scheduler), or `user_can_publish_linkedin()` in both the writer's and the post's workspace |
+| `linkedin-post` | Publishes posts to LinkedIn. Checks the caller itself: the service key (scheduler), or `user_can_publish_linkedin()` in both the writer's and the post's workspace. With `action: 'edit' \| 'delete'` it changes the text of a post it published, or deletes it from LinkedIn and sets `posts.linkedin_deleted_at`; the row and its results stay. Signed-in people only |
 | `linkedin-auth` | LinkedIn OAuth flow |
 | `fetch-linkedin-posts` | Fetches publisher's own post analytics |
 | `parse-document` | PDF/DOCX/CSV file parsing |
