@@ -201,7 +201,6 @@ async function changePublished(req: Request, body: Record<string, unknown>): Pro
   const headers = { 'Authorization': `Bearer ${accessToken}`, 'X-Restli-Protocol-Version': '2.0.0' };
   const versioned = { ...headers, 'LinkedIn-Version': '202610' };
   let response: Response;
-  let gone = false;
   try {
     if (action === 'edit') {
       response = await fetch(`https://api.linkedin.com/rest/posts/${id}`, {
@@ -215,8 +214,6 @@ async function changePublished(req: Request, body: Record<string, unknown>): Pro
       if ([400, 403, 404, 422].includes(response.status)) {
         console.error('Posts API refused the delete:', response.status, await response.clone().text());
         const older = await fetch(`https://api.linkedin.com/v2/ugcPosts/${id}`, { method: 'DELETE', headers });
-        // Already deleted is the result that was asked for, but only when both APIs say so.
-        gone = response.status === 404 && older.status === 404;
         response = older;
       }
     }
@@ -225,13 +222,14 @@ async function changePublished(req: Request, body: Record<string, unknown>): Pro
     return json(502, { error: 'LinkedIn did not answer. It is safe to try again.' });
   }
 
-  if (!response.ok && !gone) {
+  if (!response.ok) {
     console.error(`LinkedIn ${action} failed:`, response.status, await response.text());
     if (response.status === 401) {
       await supabase.from('publishers').update({ linkedin_connected: false }).eq('id', writers[0].id);
       return reconnect();
     }
-    if (action === 'edit' && response.status === 404) return json(404, { error: 'LinkedIn no longer has this post' });
+    // Not proof that it is gone: LinkedIn may only be hiding it from this writer's connection.
+    if (response.status === 404) return json(404, { error: 'LinkedIn did not find this post. Check the profile: it may already be deleted.' });
     if (response.status >= 500) return json(502, { error: 'LinkedIn had a problem. It is safe to try again.' });
     return json(400, { error: `LinkedIn refused (${response.status}). Nothing was changed.` });
   }
@@ -254,7 +252,7 @@ async function changePublished(req: Request, body: Record<string, unknown>): Pro
     });
     if (historyError) console.error('Edit history not saved:', historyError);
   }
-  return json(200, { success: true, alreadyGone: gone });
+  return json(200, { success: true });
 }
 
 Deno.serve(async (req) => {
