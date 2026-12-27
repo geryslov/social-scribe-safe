@@ -287,21 +287,6 @@ Deno.serve(async (req) => {
       console.log('Post row updated:', updateData[0].id);
     }
 
-    // Send Slack notification
-    try {
-      await supabase.functions.invoke('notify-slack', {
-        body: {
-          workspaceName: 'Wisor',
-          publisherName: publisher.name,
-          publishedAt,
-          workspaceUrl: 'https://id-preview--9b39716c-1c6a-40d5-9926-bcbb6451eb2b.lovable.app',
-          linkedinPostUrl,
-        },
-      });
-    } catch (slackError) {
-      console.error('Failed to send Slack notification:', slackError);
-    }
-
     return new Response(
       JSON.stringify({ success: true, linkedinPostUrl, linkedinPostUrn }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
