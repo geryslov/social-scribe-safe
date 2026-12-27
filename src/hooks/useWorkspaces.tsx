@@ -142,7 +142,8 @@ export function useWorkspaces() {
       // Generate new token by calling a function or direct update
       const newToken = crypto.randomUUID().replace(/-/g, '').substring(0, 32);
       
-      const { error } = await supabase
+      // `as any`: workspace_invites is not in the generated types until its migration is applied
+      const { error } = await (supabase as any)
         .from('workspace_invites')
         .update({ token: newToken })
         .eq('workspace_id', workspaceId);
@@ -258,9 +259,10 @@ export function useInviteTokens() {
   return useQuery({
     queryKey: ['workspace-invites'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('workspace_invites').select('workspace_id, token');
+      const { data, error } = await (supabase as any).from('workspace_invites').select('workspace_id, token');
       if (error) throw error;
-      return Object.fromEntries(data.map((i) => [i.workspace_id, i.token])) as Record<string, string | undefined>;
+      const rows = data as { workspace_id: string; token: string }[];
+      return Object.fromEntries(rows.map((i) => [i.workspace_id, i.token])) as Record<string, string | undefined>;
     },
   });
 }
@@ -270,7 +272,7 @@ export function useWorkspaceByToken(token: string) {
   return useQuery({
     queryKey: ['workspace-by-token', token],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .rpc('get_workspace_by_invite', { _token: token })
         .maybeSingle();
       
