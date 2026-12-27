@@ -28,7 +28,8 @@ END $$;
 CREATE TRIGGER create_workspace_invite AFTER INSERT ON public.workspaces
   FOR EACH ROW EXECUTE FUNCTION public.create_workspace_invite();
 
-ALTER TABLE public.workspaces DROP COLUMN invite_token;
+-- Kept so clients still on the old code keep loading. Its old values open nothing any more.
+COMMENT ON COLUMN public.workspaces.invite_token IS 'Unused since 2026-12-27. Invite tokens live in workspace_invites.';
 
 -- The join page is open to people without an account: they get one workspace, for its exact token.
 CREATE FUNCTION public.get_workspace_by_invite(_token text)

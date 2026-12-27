@@ -30,7 +30,7 @@ Multi-tenant LinkedIn thought leadership platform. Agency operators manage publi
 - Per-role SQL helpers: `user_workspace_role()`, `user_can_generate_ai()`, `user_can_assign()`, `user_can_publish_linkedin()`, `user_can_manage_workspace()` — use these in new RLS policies instead of hardcoding role checks
 - Client-side: `useWorkspacePermissions()` returns `{role, can: {generateAi, assign, publishLinkedIn, manageWorkspace, invite}}`. Global admin (`isAdmin` from `useAuth`) gets every permission
 - `workspace_members.email` is denormalized for display (backfilled from `auth.users`); `sync_workspace_member_email()` keeps it fresh
-- Invite tokens live in `workspace_invites` (owners/admins only), never on `workspaces`. The join page and `linkedin-auth` look one up with `get_workspace_by_invite(token)`
+- Invite tokens live in `workspace_invites` (owners/admins only). The old `workspaces.invite_token` column is unused. The join page and `linkedin-auth` look one up with `get_workspace_by_invite(token)`
 - Posts UPDATE needs `user_can_assign()`; view-only members cannot change posts
 - Workspace UPDATE and member writes are restricted to owner/admin only — creators cannot change roles or edit workspace settings
 
