@@ -1163,6 +1163,8 @@ export type Database = {
           is_sponsored: boolean | null
           labels: string[] | null
           link_clicks: number | null
+          linkedin_deleted_at: string | null
+          linkedin_deleted_by: string | null
           linkedin_post_url: string | null
           linkedin_post_urn: string | null
           linkedin_url: string | null
@@ -1225,6 +1227,8 @@ export type Database = {
           is_sponsored?: boolean | null
           labels?: string[] | null
           link_clicks?: number | null
+          linkedin_deleted_at?: string | null
+          linkedin_deleted_by?: string | null
           linkedin_post_url?: string | null
           linkedin_post_urn?: string | null
           linkedin_url?: string | null
@@ -1286,6 +1290,8 @@ export type Database = {
           is_sponsored?: boolean | null
           labels?: string[] | null
           link_clicks?: number | null
+          linkedin_deleted_at?: string | null
+          linkedin_deleted_by?: string | null
           linkedin_post_url?: string | null
           linkedin_post_urn?: string | null
           linkedin_url?: string | null

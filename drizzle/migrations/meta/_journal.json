@@ -8,6 +8,13 @@
       "when": 1798401066289,
       "tag": "0000_invite_and_post_access",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798409536986,
+      "tag": "0001_posts_deleted_from_linkedin",
+      "breakpoints": true
     }
   ]
 }
