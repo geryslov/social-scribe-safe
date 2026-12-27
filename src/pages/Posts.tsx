@@ -171,8 +171,8 @@ const Posts = () => {
     deletePost.mutate(postId);
   };
 
-  const handleStatusChange = (postId: string, status: Post['status'], publisherName?: string) => {
-    updateStatus.mutate({ postId, status, publisherName });
+  const handleStatusChange = (postId: string, status: Post['status']) => {
+    updateStatus.mutate({ postId, status });
   };
 
   const handleLabelsUpdate = (postId: string, labels: string[]) => {
