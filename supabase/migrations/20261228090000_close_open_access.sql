@@ -1,45 +1,7 @@
--- Closes what anyone holding the public key could read, change or run.
--- Apply this BEFORE deploying the edge functions that call caller_may() / is_job_key().
+-- Closes what anyone holding the public key could read or change.
+-- Apply this BEFORE deploying the edge functions that call caller_may().
 
--- 1. A private key for the scheduled jobs and the reaction trigger. They used the public key, so an
---    edge function could not tell them from a stranger. Generated here, stored only in the vault.
-SELECT vault.create_secret(
-  replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
-  'job_key', 'Sent as x-job-key by pg_cron jobs and notify_slack_on_reaction');
-
-CREATE FUNCTION public.is_job_key(_key text) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT EXISTS (SELECT 1 FROM vault.decrypted_secrets WHERE name = 'job_key' AND decrypted_secret = _key)
-$$;
-REVOKE ALL ON FUNCTION public.is_job_key(text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.is_job_key(text) TO service_role;
-
--- The Authorization header stays: some functions still need a valid JWT at the gateway.
-SELECT cron.alter_job(
-  jobid,
-  command := regexp_replace(
-    command,
-    $re$(headers\s*:=\s*'[^']*'::jsonb)$re$,
-    $new$\1 || jsonb_build_object('x-job-key', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'job_key'))$new$))
-FROM cron.job WHERE command LIKE '%/functions/v1/%';
-
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM cron.job WHERE command LIKE '%/functions/v1/%' AND command NOT LIKE '%x-job-key%') THEN
-    RAISE EXCEPTION 'A scheduled job did not get the job key';
-  END IF;
-END $$;
-
-DO $$
-DECLARE src text := pg_get_functiondef('public.notify_slack_on_reaction()'::regprocedure);
-DECLARE changed text := replace(src, $a$'Authorization', 'Bearer ' || anon_key$a$,
-  $b$'Authorization', 'Bearer ' || anon_key,
-      'x-job-key', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'job_key')$b$);
-BEGIN
-  IF changed = src THEN RAISE EXCEPTION 'notify_slack_on_reaction did not get the job key'; END IF;
-  EXECUTE changed;
-END $$;
-
--- 2. What an edge function asks about the signed-in person who called it.
+-- 1. What an edge function asks about the signed-in person who called it.
 --    member: belongs to any workspace. workspace: to this one. publish: may act on LinkedIn there.
 CREATE FUNCTION public.caller_may(_need text, _workspace_id uuid DEFAULT NULL) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
@@ -60,7 +22,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
       AND (user_id = auth.uid() OR public.user_can_publish_linkedin(workspace_id)))
 $$;
 
--- 3. Reading. The parent row (document, post, publisher) decides. Rows with no workspace: platform admins only.
+-- 2. Reading. The parent row (document, post, publisher) decides. Rows with no workspace: platform admins only.
 DROP POLICY "Users see documents in their workspaces" ON public.documents;
 CREATE POLICY "Users see documents in their workspaces" ON public.documents
   FOR SELECT TO authenticated USING (public.user_has_workspace_access(workspace_id));
@@ -91,7 +53,7 @@ DROP POLICY "Anyone can view linkedin posts" ON public.linkedin_posts;
 CREATE POLICY "Members view linkedin posts" ON public.linkedin_posts
   FOR SELECT TO authenticated USING (publisher_id IN (SELECT id FROM public.publishers));
 
--- 4. Writing. Only edge functions write these, with the service key, which needs no policy.
+-- 3. Writing. Only edge functions write these, with the service key, which needs no policy.
 DROP POLICY "Anyone can insert post reactors" ON public.post_reactors;
 DROP POLICY "Anyone can update post reactors" ON public.post_reactors;
 DROP POLICY "Anyone can insert post comments" ON public.post_comments;
@@ -114,7 +76,7 @@ CREATE POLICY "Members record post edits" ON public.post_edit_history
   FOR INSERT TO authenticated
   WITH CHECK (edited_by = auth.uid() AND post_id IN (SELECT id FROM public.posts));
 
--- 5. Uploaded files. Strangers could list every file name. Links to a single file keep working.
+-- 4. Uploaded files. Strangers could list every file name. Links to a single file keep working.
 DROP POLICY "Anyone can view documents files" ON storage.objects;
 CREATE POLICY "Admins list documents files" ON storage.objects
   FOR SELECT TO authenticated USING (bucket_id = 'documents' AND public.has_role(auth.uid(), 'admin'::app_role));
