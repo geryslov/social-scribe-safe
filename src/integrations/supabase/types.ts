@@ -1750,6 +1750,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      caller_may: {
+        Args: { _need: string; _workspace_id?: string }
+        Returns: boolean
+      }
+      caller_may_connect: { Args: { _publisher_id: string }; Returns: boolean }
       get_workspace_by_invite: {
         Args: { _token: string }
         Returns: {
