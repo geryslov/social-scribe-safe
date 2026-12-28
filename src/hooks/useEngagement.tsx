@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useWorkspace } from './useWorkspace';
 import { useAuth } from './useAuth';
+import { useWorkspacePermissions } from './useWorkspacePermissions';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -59,10 +60,12 @@ export interface EngagementPost {
 export function useLikePost() {
   const queryClient = useQueryClient();
   const { currentWorkspace } = useWorkspace();
+  const { can, isLoading: roleLoading } = useWorkspacePermissions();
 
   return useMutation({
     mutationFn: async ({ publisher_id, post_id, auto }: { publisher_id: string; post_id: string; auto?: boolean }) => {
       if (!currentWorkspace) throw new Error('No workspace');
+      if (!roleLoading && !can.publishLinkedIn) throw new Error('Your role cannot like on LinkedIn');
       const { data, error } = await supabase.functions.invoke('like-linkedin-post', {
         body: { workspace_id: currentWorkspace.id, publisher_id, post_id, auto: !!auto },
       });
@@ -105,10 +108,12 @@ export function useLikePost() {
 export function useLikeComment() {
   const queryClient = useQueryClient();
   const { currentWorkspace } = useWorkspace();
+  const { can, isLoading: roleLoading } = useWorkspacePermissions();
 
   return useMutation({
     mutationFn: async ({ publisher_id, comment_id }: { publisher_id: string; comment_id: string }) => {
       if (!currentWorkspace) throw new Error('No workspace');
+      if (!roleLoading && !can.publishLinkedIn) throw new Error('Your role cannot like on LinkedIn');
       const { data, error } = await supabase.functions.invoke('like-linkedin-comment', {
         body: { workspace_id: currentWorkspace.id, publisher_id, comment_id },
       });

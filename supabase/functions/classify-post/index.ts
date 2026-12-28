@@ -39,6 +39,32 @@ Return ONLY a JSON object, no markdown fences:
 
 {"post_type":"...","subject":"...","notable_angle":"..."}`;
 
+/** Who is calling. The same block in every function that checks its caller; the rules are in caller_may() in the database.
+ *  job: only our own servers (service key) or a scheduled job (x-job-key). member / workspace / publish: a signed-in person too. */
+async function callerMay(req: Request, need: 'job' | 'member' | 'workspace' | 'publish', workspaceId?: string | null): Promise<boolean> {
+  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  const authorization = req.headers.get('Authorization') ?? '';
+  if (authorization === `Bearer ${service}`) return true;
+  const ask = async (fn: string, key: string, bearer: string, args: unknown) => {
+    const res = await fetch(`${Deno.env.get('SUPABASE_URL')}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: { apikey: key, Authorization: bearer, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) console.error(`${fn} failed:`, res.status, body);
+    return res.ok && body === true;
+  };
+  const jobKey = req.headers.get('x-job-key');
+  if (jobKey) return ask('is_job_key', service, `Bearer ${service}`, { _key: jobKey });
+  if (need === 'job' || !authorization) return false;
+  return ask('caller_may', Deno.env.get('SUPABASE_ANON_KEY')!, authorization, { _need: need, _workspace_id: workspaceId ?? null });
+}
+const notAllowed = () => new Response(
+  JSON.stringify({ success: false, error: 'You do not have permission to do this' }),
+  { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+);
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -46,6 +72,7 @@ Deno.serve(async (req) => {
 
   try {
     const { post_content, author_name, engagement_post_id, workspace_id } = await req.json();
+    if (!(await callerMay(req, engagement_post_id && workspace_id ? 'workspace' : 'member', workspace_id))) return notAllowed();
 
     if (!post_content) {
       return new Response(

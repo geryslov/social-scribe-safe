@@ -96,6 +96,17 @@ function ssoErrorRedirect(message: string, state: string | null): Response {
   return new Response(null, { status: 302, headers: { Location: target } });
 }
 
+/** Disconnecting and refreshing: our own servers, the writer themself, or someone who may publish in the writer's workspace. */
+async function mayManageConnection(req: Request, publisherId: string): Promise<boolean> {
+  const authorization = req.headers.get('Authorization') ?? '';
+  if (authorization === `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`) return true;
+  if (!authorization) return false;
+  const caller = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authorization } } });
+  const { data, error } = await caller.rpc('caller_may_connect', { _publisher_id: publisherId });
+  if (error) console.error('Permission check failed:', error);
+  return data === true;
+}
+
 Deno.serve(async (req) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
@@ -688,6 +699,12 @@ Deno.serve(async (req) => {
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
+      if (!(await mayManageConnection(req, publisherId))) {
+        return new Response(
+          JSON.stringify({ error: 'You do not have permission to change this LinkedIn connection' }),
+          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
 
       const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
       
@@ -728,6 +745,12 @@ Deno.serve(async (req) => {
         return new Response(
           JSON.stringify({ error: 'publisherId is required' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      if (!(await mayManageConnection(req, publisherId))) {
+        return new Response(
+          JSON.stringify({ error: 'You do not have permission to change this LinkedIn connection' }),
+          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
 

@@ -25,7 +25,8 @@ Multi-tenant LinkedIn thought leadership platform. Agency operators manage publi
 ### Multi-tenancy
 - `workspaces` table with `workspace_id` FK on all data tables
 - RLS via `user_has_workspace_access()` (SELECT) and `user_can_create_in_workspace()` (INSERT/UPDATE)
-- Legacy data has `workspace_id = NULL`
+- Legacy data has `workspace_id = NULL`: platform admins only
+- Child tables (sections, comments, reactors, history) read through their parent row. Reactors, post comments and analytics/follower history are written by edge functions only: never add an `Anyone can…` policy
 - Roles: **owner** (full access) / **admin** (manage members + workspace, generate, publish) / **creator** (generate AI, assign posts, publish to LinkedIn) / **member** (read-only)
 - Per-role SQL helpers: `user_workspace_role()`, `user_can_generate_ai()`, `user_can_assign()`, `user_can_publish_linkedin()`, `user_can_manage_workspace()` — use these in new RLS policies instead of hardcoding role checks
 - Client-side: `useWorkspacePermissions()` returns `{role, can: {generateAi, assign, publishLinkedIn, manageWorkspace, invite}}`. Global admin (`isAdmin` from `useAuth`) gets every permission
@@ -35,6 +36,8 @@ Multi-tenant LinkedIn thought leadership platform. Agency operators manage publi
 - Workspace UPDATE and member writes are restricted to owner/admin only — creators cannot change roles or edit workspace settings
 
 ### Edge Functions (supabase/functions/)
+**Every function checks its caller** (`verify_jwt = false`, or a gateway check the public key passes, protects nothing). Each carries the same `callerMay(req, need, workspaceId)` block: `'job'` = service key or `x-job-key` only; `'member'` = signed in and in any workspace (AI helpers with no workspace); `'workspace'` = in that workspace; `'publish'` = may act on LinkedIn there. Rules live in SQL: `caller_may()`, `caller_may_connect()` (disconnect/refresh in `linkedin-auth`). Derive the workspace from the row when the request has only an id. New function = paste the block; new cron job = send `x-job-key` from `vault.decrypted_secrets` (`job_key`), or it gets 403. Not checked: `linkedin-auth/start` takes a publisher id from a plain popup link.
+
 | Function | Purpose |
 |---|---|
 | `create-document` | AI post generation with 690-line system prompt, multi-publisher voice profiles. WRITER ANALYSIS section uses voice profiles when available. Multi-publisher docs get per-voice labeling. |
