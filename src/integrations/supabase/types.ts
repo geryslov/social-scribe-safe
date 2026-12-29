@@ -1773,6 +1773,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_job_key: { Args: { _key: string }; Returns: boolean }
       sync_workspace_member_email: {
         Args: { _email: string; _user_id: string }
         Returns: undefined
