@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "run_id": "01a2c61b-8d90-785d-84d8-129190b546f1",
+  "refreshed_at": "2026-12-30T08:41:52.699877518Z",
+  "nudged_at": "2026-12-30T08:30:18.877Z",
+  "title": "Next steps to more posts published to LinkedIn",
+  "period": "Dec 23 to Dec 30, 2026",
+  "window": {
+    "from": "2026-12-23",
+    "to": "2026-12-30",
+    "visits": 15
+  },
+  "reports": [],
+  "steps": [
+    {
+      "id": "crash-2ac9551622d2d5e647e2eda43a059a0a",
+      "lane": "fix",
+      "title": "Make the hourly LinkedIn sync finish for every publisher",
+      "status": "open",
+      "why": "The sync of all publishers timed out 21 times and failed once more in the last 24 hours, nearly every hourly run.",
+      "problem": "Publishers' LinkedIn post numbers stop refreshing",
+      "cause": "The sync refreshes every connected publisher one after another and runs out of time, so reactions and impressions stay out of date.",
+      "kind": "change",
+      "source": "project-monitoring",
+      "cta": "Fix the LinkedIn sync",
+      "change": "Refresh each publisher on its own in the hourly sync, so all post numbers stay current.",
+      "message": "Try to fix: \"Sync all publishers\" times out (504) almost every run\n\nContext:\nSummary: The action that refreshes LinkedIn posts for all connected publishers times out on nearly every attempt (21 gateway timeouts plus one 502 in 24 hours, roughly hourly). Users triggering a full sync get an error or a spinner that never completes, and post data may be only partially refreshed.\nSeverity: high\nSource: error_logs\nAffected paths: supabase/functions/sync-all-publishers/index.ts",
+      "finding_id": "error_log_finding_2ac9551622d2d5e647e2eda43a059a0a",
+      "context": "Lovable records this step done when Project monitoring marks the error fixed, so leave it in place"
+    },
+    {
+      "id": "clear-schedule-on-cancel",
+      "lane": "polish",
+      "title": "Stop showing cancelled posts as Scheduled",
+      "status": "open",
+      "problem": "Teams can think a cancelled post will still go out on LinkedIn",
+      "cause": "After a schedule is cancelled, the post keeps its \"Scheduled\" label and still counts as scheduled in the publisher list, though it will never publish.",
+      "kind": "change",
+      "source": "code",
+      "cta": "Fix cancelled post labels",
+      "change": "Set a cancelled post back to Draft, so the posts list shows only what will really publish.",
+      "message": "When I cancel a scheduled LinkedIn post, it still shows as \"Scheduled\" and counts as scheduled in the publisher list, though it won't publish. Put it back to Draft on cancel. Step clear-schedule-on-cancel in .lovable/north-star/next-steps.json.",
+      "context": "In the LinkedIn publish window, cancelling a schedule clears the auto-publish time and status but leaves the post's own status at 'scheduled', which the posts list badge and the publisher sidebar's scheduled count read. Reset that status to 'draft' (and clear the scheduled day) on cancel."
+    },
+    {
+      "id": "run-deep-security-scan",
+      "lane": "launch",
+      "title": "Run a deep security scan",
+      "status": "open",
+      "problem": "No one has checked whether one workspace can reach another's posts",
+      "cause": "The app keeps posts, drafts and LinkedIn access for several client workspaces, and no deep security scan has run on it yet.",
+      "kind": "change",
+      "source": "security-scan",
+      "cta": "Run a security scan",
+      "change": "Scan the whole app for places one workspace could see or change another's posts and accounts.",
+      "message": "Run a deep security scan of my app to check that each client workspace can only see and change its own posts and LinkedIn accounts. Step run-deep-security-scan in .lovable/north-star/next-steps.json.",
+      "context": "Last deep security scan: never. The app signs people in, keeps several workspaces' content and LinkedIn connections, and invites people by join links."
+    },
+    {
+      "id": "connect-custom-domain",
+      "lane": "launch",
+      "title": "Give the app its own web address",
+      "status": "open",
+      "problem": "Clients and publishers sign in on a lovable.app address",
+      "cause": "The app has no custom domain yet, though the plan includes one, so invite links and sign-in show a generic address.",
+      "kind": "change",
+      "source": "growth",
+      "cta": "Connect a custom domain",
+      "change": "Connect a domain you own, so invite links and sign-in show your own brand.",
+      "message": "Connect a custom domain to my app; ask me which domain to use. Step connect-custom-domain in .lovable/north-star/next-steps.json.",
+      "context": "The plan includes a custom domain and none is connected. The app is published to everyone. This moves no count, so it ranks last."
+    }
+  ]
+}
